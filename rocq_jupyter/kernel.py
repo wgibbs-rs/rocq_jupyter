@@ -50,20 +50,20 @@ class RocqKernel(Kernel):
         # Consume welcome message and initial prompt
         self.read_rocq_output()
 
-    def process_output(self, output):
+    def process_output(self, output) -> int:
         if not self.silent:
             stream_content = {'name': 'stdout', 'text': extract_contents(output)}
             self.send_response(self.iopub_socket, 'stream', stream_content)
+        return 0 # We currently don't have any error detection.
 
     def read_rocq_output(self, prompt="Rocq < "):
         output = ""
         while not output.endswith(prompt):
-            char = self.rocqwrapper.stdout.read(1)
+            output = self.rocqwrapper.stdout.read()
             if char == "":
                 raise RuntimeError("Rocq process terminated unexpectedly:\n" + output)
             output += char
         return output[:-len(prompt)]
-        # return output
 
     def do_execute(self, code, silent, store_history=True,
                    user_expressions=None, allow_stdin=False):
@@ -71,9 +71,9 @@ class RocqKernel(Kernel):
         self.rocqwrapper.stdin.write(code + "\n") 
         self.rocqwrapper.stdin.flush()
         # TODO: implement proper response collection.
-        output = self.read_rocq_output()
-        if not silent:
-            stream_content = {'name': 'stdout', 'text': extract_contents(output)}
-            self.send_response(self.iopub_socket, 'stream', stream_content)
-        return {'status': 'ok', 'execution_count': self.execution_count,
-                'payload': [], 'user_expressions': {}}
+        success = process_output(self.read_rocq_output())
+        if success:
+            return {'status': 'ok', 'execution_count': self.execution_count,
+                    'payload': [], 'user_expressions': {}}
+        else: # TODO: What do we return if something goes wrong?
+            return {}
