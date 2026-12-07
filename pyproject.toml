@@ -1,0 +1,31 @@
+[build-system]
+requires = ["flit_core >=3.2,<5"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "rocq_jupyter"
+authors = [
+    {name = "William Gibbs", email = "wgibbs08@outlook.com"},
+]
+readme = "README.md"
+license = "ZLib"
+dependencies = [
+    "pexpect (>=4.0)",
+    "ipykernel",
+    "filetype"
+]
+classifiers = [
+    "Framework :: Jupyter",
+]
+dynamic = [
+    "version",
+    "description"
+]
+
+[project.optional-dependencies]
+dev = [
+    "jupyterlab",
+]
+
+[project.urls]
+Source = "https://github.com/wgibbs-rs/rocq_jupyter"
