@@ -55,9 +55,9 @@ class RocqKernel(Kernel):
         formatted = code.replace("\n", "")
         # Only the internal kernel can shut down Rocq, so we'll remove any
         # attempts at shutting down Rocq.
-        formatted = re.sub(r"Quit.*?\.", "", formatted)
+        formatted = re.sub(r"\bQuit\s*\.", "", formatted)
         # As "Back _." is only available in the Rocq REPL, we'll remove this as well.
-        formatted = re.sub(r"Back .*?\.", "", formatted)
+        formatted = re.sub(r"\bBack\b[^.]*\.", "", formatted)
         # Return the formatted value.
         return formatted + "\n"
 
