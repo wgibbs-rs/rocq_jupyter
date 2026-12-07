@@ -1,7 +1,6 @@
 from ipykernel.kernelbase import Kernel
 
 import subprocess
-
 import re
 
 __version__ = '0.0.1'
@@ -50,16 +49,28 @@ class RocqKernel(Kernel):
         # Consume welcome message and initial prompt
         self.read_rocq_output()
 
-    def process_output(self, output) -> int:
+    def format_code(self, code: str) -> str:
+        # Rocq is line insensitive, so we'll simply remove them for simplicity.
+        # Each '.' is the end of a new command.
+        formatted = code.replace("\n", "")
+        # Only the internal kernel can shut down Rocq, so we'll remove any
+        # attempts at shutting down Rocq.
+        formatted = re.sub(r"Quit.*?\.", "", formatted)
+        # As "Back _." is only available in the Rocq REPL, we'll remove this as well.
+        formatted = re.sub(r"Back .*?\.", "", formatted)
+        # Return the formatted value.
+        return formatted + "\n"
+
+    def process_output(self, output) -> bool:
         if not self.silent:
             stream_content = {'name': 'stdout', 'text': extract_contents(output)}
             self.send_response(self.iopub_socket, 'stream', stream_content)
-        return 0 # We currently don't have any error detection.
+        return True # We currently don't have any error detection.
 
     def read_rocq_output(self, prompt="Rocq < "):
         output = ""
         while not output.endswith(prompt):
-            output = self.rocqwrapper.stdout.read()
+            char = self.rocqwrapper.stdout.read(1)
             if char == "":
                 raise RuntimeError("Rocq process terminated unexpectedly:\n" + output)
             output += char
@@ -68,10 +79,10 @@ class RocqKernel(Kernel):
     def do_execute(self, code, silent, store_history=True,
                    user_expressions=None, allow_stdin=False):
         self.silent = silent
-        self.rocqwrapper.stdin.write(code + "\n") 
+        self.rocqwrapper.stdin.write(self.format_code(code)) 
         self.rocqwrapper.stdin.flush()
         # TODO: implement proper response collection.
-        success = process_output(self.read_rocq_output())
+        success = self.process_output(self.read_rocq_output())
         if success:
             return {'status': 'ok', 'execution_count': self.execution_count,
                     'payload': [], 'user_expressions': {}}
