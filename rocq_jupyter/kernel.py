@@ -52,20 +52,25 @@ class RocqKernel(Kernel):
     def format_code(self, code: str) -> str:
         # Rocq is line insensitive, so we'll simply remove them for simplicity.
         # Each '.' is the end of a new command.
-        formatted = code.replace("\n", "")
+        formatted = code.replace("\n", " ")
         # Only the internal kernel can shut down Rocq, so we'll remove any
         # attempts at shutting down Rocq.
         formatted = re.sub(r"\bQuit\s*\.", "", formatted)
         # As "Back _." is only available in the Rocq REPL, we'll remove this as well.
         formatted = re.sub(r"\bBack\b[^.]*\.", "", formatted)
+        # Similarly, remove BackTo and Reset for now.
+        formatted = re.sub(r"\bBackTo\b[^.]*\.", "", formatted)
+        formatted = re.sub(r"\Reset\s*\.", "", formatted)
         # Return the formatted value.
         return formatted + "\n"
 
-    def process_output(self, output) -> bool:
+    # Process the output, and determine if any errors are detected. If any
+    # errors are present, return false, and the error message.
+    def process_output(self, output) -> (bool, str):
         if not self.silent:
             stream_content = {'name': 'stdout', 'text': extract_contents(output)}
             self.send_response(self.iopub_socket, 'stream', stream_content)
-        return True # We currently don't have any error detection.
+        return True, None # We currently don't have any error detection.
 
     def read_rocq_output(self, prompt="Rocq < "):
         output = ""
@@ -82,9 +87,10 @@ class RocqKernel(Kernel):
         self.rocqwrapper.stdin.write(self.format_code(code)) 
         self.rocqwrapper.stdin.flush()
         # TODO: implement proper response collection.
-        success = self.process_output(self.read_rocq_output())
+        success, errorMessage = self.process_output(self.read_rocq_output())
         if success:
             return {'status': 'ok', 'execution_count': self.execution_count,
                     'payload': [], 'user_expressions': {}}
         else: # TODO: What do we return if something goes wrong?
-            return {}
+            return {'status': 'error', 'execution_count': self.execution_count,
+                    'ename': 'RocqError', 'evalue': errorMessage, 'traceback': [errorMessage]}
