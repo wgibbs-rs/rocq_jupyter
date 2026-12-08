@@ -8,7 +8,7 @@ authors = [
     {name = "William Gibbs", email = "wgibbs08@outlook.com"},
 ]
 readme = "README.md"
-license = "ZLib"
+license = "MIT"
 dependencies = [
     "pexpect (>=4.0)",
     "ipykernel",
@@ -20,11 +20,6 @@ classifiers = [
 dynamic = [
     "version",
     "description"
-]
-
-[project.optional-dependencies]
-dev = [
-    "jupyterlab",
 ]
 
 [project.urls]
