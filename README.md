@@ -1,7 +1,4 @@
 # rocq_jupyter
-A jupyter kernel for the Rocq proof assistant
-
-# rocq_jupyter
 ### version 0.0.1
 
 A Jupyter kernel for the [Rocq proof assistant](https://rocq-prover.org/) (formerly Coq).
