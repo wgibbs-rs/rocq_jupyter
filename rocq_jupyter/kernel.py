@@ -49,10 +49,13 @@ class RocqKernel(Kernel):
         # Consume welcome message and initial prompt
         self.read_rocq_output()
 
-    def format_code(self, code: str) -> str:
+    def format_commands(self, code: str) -> List[str]:
+        # Skip any empty inputs
+        if code == "": return []
+        # commands = []
         # Rocq is line insensitive, so we'll simply remove them for simplicity.
         # Each '.' is the end of a new command.
-        formatted = code.replace("\n", " ")
+        formatted = code.replace("\n", " ").strip()
         # Only the internal kernel can shut down Rocq, so we'll remove any
         # attempts at shutting down Rocq.
         formatted = re.sub(r"\bQuit\s*\.", "", formatted)
@@ -60,17 +63,23 @@ class RocqKernel(Kernel):
         formatted = re.sub(r"\bBack\b[^.]*\.", "", formatted)
         # Similarly, remove BackTo and Reset for now.
         formatted = re.sub(r"\bBackTo\b[^.]*\.", "", formatted)
-        formatted = re.sub(r"\Reset\s*\.", "", formatted)
-        # Return the formatted value.
-        return formatted + "\n"
+        formatted = re.sub(r"\bReset\s*\.", "", formatted)
+        # We'll split every command including the period (and not necessarily ending with one)
+        commands = [cmd.strip() + "." for cmd in formatted.split(".") if cmd.strip()]
+        if not code.endswith("."):
+            commands[-1] = commands[-1][:-1]
+        return commands
 
     # Process the output, and determine if any errors are detected. If any
     # errors are present, return false, and the error message.
-    def process_output(self, output) -> (bool, str):
+    def process_output(self, output):
         if not self.silent:
             stream_content = {'name': 'stdout', 'text': extract_contents(output)}
             self.send_response(self.iopub_socket, 'stream', stream_content)
-        return True, None # We currently don't have any error detection.
+        return {'status': 'ok', 'execution_count': self.execution_count,
+                'payload': [], 'user_expressions': {}}
+        # return {'status': 'error', 'execution_count': self.execution_count,
+        #         'ename': 'RocqError', 'evalue': msg, 'traceback': [msg]}
 
     def read_rocq_output(self, prompt="Rocq < "):
         output = ""
@@ -84,13 +93,13 @@ class RocqKernel(Kernel):
     def do_execute(self, code, silent, store_history=True,
                    user_expressions=None, allow_stdin=False):
         self.silent = silent
-        self.rocqwrapper.stdin.write(self.format_code(code)) 
-        self.rocqwrapper.stdin.flush()
-        # TODO: implement proper response collection.
-        success, errorMessage = self.process_output(self.read_rocq_output())
-        if success:
-            return {'status': 'ok', 'execution_count': self.execution_count,
-                    'payload': [], 'user_expressions': {}}
-        else: # TODO: What do we return if something goes wrong?
-            return {'status': 'error', 'execution_count': self.execution_count,
-                    'ename': 'RocqError', 'evalue': errorMessage, 'traceback': [errorMessage]}
+        commands = self.format_commands(code)
+        result = {'status': 'ok', 'execution_count': self.execution_count,
+                  'payload': [], 'user_expressions': {}}
+        for c in commands:
+            self.rocqwrapper.stdin.write(c + "\n") 
+            self.rocqwrapper.stdin.flush()
+            # TODO: implement proper response collection.
+            result = self.process_output(self.read_rocq_output())
+            if result['status'] != 'ok': break
+        return result
